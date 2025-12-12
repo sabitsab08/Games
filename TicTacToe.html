@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tic Tac Toe — Simple Game</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#9ca3af;--win:#10b981}
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;
+      background:linear-gradient(180deg,#071126 0%, #0b1220 100%);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:24px
+    }
+    .container{width:100%;max-width:560px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:20px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .title{display:flex;flex-direction:column}
+    h1{font-size:20px;margin:0}
+    p.sub{margin:0;font-size:13px;color:var(--muted)}
+
+    .scoreboard{display:flex;gap:12px;align-items:center}
+    .score{background:rgba(255,255,255,0.03);padding:6px 10px;border-radius:8px;min-width:72px;text-align:center}
+    .score .num{font-size:18px;font-weight:700}
+    .controls{display:flex;gap:8px}
+    button.btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 10px;border-radius:8px;color:inherit;cursor:pointer}
+    button.btn:hover{transform:translateY(-2px)}
+
+    .board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+    .cell{aspect-ratio:1/1;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;font-size:48px;border-radius:10px;cursor:pointer;user-select:none;transition:transform .12s ease,background .12s}
+    .cell:hover{transform:scale(1.03)}
+    .cell.disabled{cursor:not-allowed;opacity:0.85}
+
+    .info{margin-top:12px;display:flex;align-items:center;justify-content:space-between}
+    .message{font-size:14px;color:var(--muted)}
+
+    .winner{color:var(--win);font-weight:700}
+
+    /* winning highlight */
+    .cell.win{background:linear-gradient(90deg, rgba(16,185,129,0.12), rgba(6,182,212,0.06));box-shadow:0 6px 18px rgba(6,182,212,0.06);}
+
+    @media (max-width:420px){.cell{font-size:36px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">
+        <h1>Tic Tac Toe</h1>
+        <p class="sub">2-player local — সহজ এবং মজার</p>
+      </div>
+      <div class="scoreboard">
+        <div class="score"><div style="font-size:12px;color:var(--muted)">X</div><div id="scoreX" class="num">0</div></div>
+        <div class="score"><div style="font-size:12px;color:var(--muted)">O</div><div id="scoreO" class="num">0</div></div>
+        <div class="controls">
+          <button id="restartBtn" class="btn">Restart</button>
+          <button id="resetScoreBtn" class="btn">Reset Scores</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="board" id="board">
+      <!-- 9 cells injected by JS -->
+    </div>
+
+    <div class="info">
+      <div class="message" id="message">Game on — X শুরু করলো</div>
+      <div class="turn">Turn: <span id="currentPlayer">X</span></div>
+    </div>
+  </div>
+
+  <script>
+    // Simple Tic-Tac-Toe (2-player local)
+    const boardEl = document.getElementById('board');
+    const messageEl = document.getElementById('message');
+    const currentPlayerEl = document.getElementById('currentPlayer');
+    const scoreXEl = document.getElementById('scoreX');
+    const scoreOEl = document.getElementById('scoreO');
+    const restartBtn = document.getElementById('restartBtn');
+    const resetScoreBtn = document.getElementById('resetScoreBtn');
+
+    let board = Array(9).fill(null);
+    let currentPlayer = 'X';
+    let running = true;
+    let scores = { X: 0, O: 0 };
+
+    const winCombos = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function createBoard(){
+      boardEl.innerHTML = '';
+      for(let i=0;i<9;i++){
+        const cell = document.createElement('div');
+        cell.classList.add('cell');
+        cell.dataset.index = i;
+        cell.addEventListener('click', onCellClick);
+        boardEl.appendChild(cell);
+      }
+    }
+
+    function onCellClick(e){
+      const idx = Number(e.currentTarget.dataset.index);
+      if(!running) return; // game over
+      if(board[idx]) return; // already marked
+
+      board[idx] = currentPlayer;
+      e.currentTarget.textContent = currentPlayer;
+      e.currentTarget.classList.add('disabled');
+
+      const winnerInfo = checkWinner();
+      if(winnerInfo.winner){
+        running = false;
+        highlightWin(winnerInfo.combo);
+        messageEl.innerHTML = `জিতল <span class="winner">${winnerInfo.winner}</span>!`;
+        scores[winnerInfo.winner]++;
+        updateScores();
+      } else if(board.every(Boolean)){
+        running = false;
+        messageEl.textContent = 'ড্র!';
+      } else {
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        currentPlayerEl.textContent = currentPlayer;
+        messageEl.textContent = `পরবর্তী: ${currentPlayer}`;
+      }
+    }
+
+    function checkWinner(){
+      for(const combo of winCombos){
+        const [a,b,c] = combo;
+        if(board[a] && board[a] === board[b] && board[b] === board[c]){
+          return { winner: board[a], combo };
+        }
+      }
+      return { winner: null };
+    }
+
+    function highlightWin(combo){
+      combo.forEach(i => {
+        const cell = boardEl.querySelector(`[data-index='${i}']`);
+        if(cell) cell.classList.add('win');
+      });
+      // disable remaining cells
+      boardEl.querySelectorAll('.cell').forEach(c => c.classList.add('disabled'));
+    }
+
+    function updateScores(){
+      scoreXEl.textContent = scores.X;
+      scoreOEl.textContent = scores.O;
+    }
+
+    function restartGame(){
+      board = Array(9).fill(null);
+      running = true;
+      currentPlayer = 'X';
+      currentPlayerEl.textContent = currentPlayer;
+      messageEl.textContent = 'Game on — X শুরু করলো';
+      boardEl.querySelectorAll('.cell').forEach(c => { c.textContent=''; c.classList.remove('disabled','win'); });
+    }
+
+    restartBtn.addEventListener('click', restartGame);
+    resetScoreBtn.addEventListener('click', ()=>{ scores = { X:0, O:0 }; updateScores(); });
+
+    // init
+    createBoard();
+    updateScores();
+
+    // allow keyboard play (1-9) for convenience
+    window.addEventListener('keydown', (e)=>{
+      if(!running) return;
+      const keyMap = { '1':6,'2':7,'3':8,'4':3,'5':4,'6':5,'7':0,'8':1,'9':2 };
+      if(keyMap[e.key] !== undefined){
+        const idx = keyMap[e.key];
+        const cell = boardEl.querySelector(`[data-index='${idx}']`);
+        if(cell) cell.click();
+      }
+    });
+
+  </script>
+</body>
+</html>
